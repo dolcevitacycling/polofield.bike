@@ -558,7 +558,7 @@ function Layout(props: Props) {
                     <div class="container">
                       <h2>Powered By</h2>
                       <a
-                        href="https://www.dolcevitacycling.org/"
+                        href="https://dolce.bike/"
                         target="_blank"
                         title="Powered by Dolce Vita Cycling"
                         ><img
