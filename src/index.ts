@@ -16,6 +16,7 @@ import { deletePatch, listPatches, upsertPatch } from "./adminPatches";
 import { describeHealth, readScrapeHealth } from "./health";
 import { probeUpstream } from "./probeUpstream";
 import { ScrapePoloWorkflow as ScrapePoloWorkflowBase } from "./workflows/ScrapePoloWorkflow";
+import { isPlatformInterruption } from "./platformErrors";
 
 const sentryOptions = (_env: Bindings): Sentry.CloudflareOptions => ({
   dsn: "https://708e0b09b399cbf9bbe0ebaa2822ff94@o4509873739399168.ingest.us.sentry.io/4511989601992704",
@@ -23,6 +24,10 @@ const sentryOptions = (_env: Bindings): Sentry.CloudflareOptions => ({
   // Learn more at
   // https://docs.sentry.io/platforms/javascript/configuration/options/#traces-sample-rate
   tracesSampleRate: 1.0,
+  // The Workers runtime interrupting a run is not a bug here; see
+  // platformErrors.ts for how a persistent problem still gets reported.
+  beforeSend: (event, hint) =>
+    isPlatformInterruption(hint.originalException) ? null : event,
 
   dataCollection: {
     // To disable sending user data and HTTP bodies, uncomment the lines below. For more info visit:

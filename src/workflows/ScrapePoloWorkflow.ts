@@ -25,6 +25,7 @@ import {
   recordScrapeFailure,
   recordScrapeSuccess,
 } from "../health";
+import { isPlatformInterruption } from "../platformErrors";
 import type { WorkflowEvent, WorkflowStep } from "cloudflare:workers";
 import { WorkflowEntrypoint } from "cloudflare:workers";
 
@@ -36,6 +37,27 @@ export class ScrapePoloWorkflow extends WorkflowEntrypoint<Env, Params> {
     try {
       return await this.runInner(event, step);
     } catch (err) {
+      if (isPlatformInterruption(err)) {
+        // The runtime dropped this instance, so step.do cannot be trusted to
+        // run here. Count it directly, and only speak up once the scrape has
+        // gone stale, the same threshold as an upstream outage.
+        console.warn(`ScrapePoloWorkflow interrupted by the runtime: ${err}`);
+        try {
+          const outcome = await recordScrapeFailure(this.env);
+          if (outcome.alert) {
+            await discordReport(
+              this.env,
+              `ScrapePoloWorkflow keeps being interrupted by the Workers runtime, ${outcome.failures} consecutive run(s) since ${outcome.downSince}: ${err}`.slice(
+                0,
+                1800,
+              ),
+            );
+          }
+        } catch (healthErr) {
+          console.error(`Could not record scrape interruption: ${healthErr}`);
+        }
+        throw err;
+      }
       // Without this, a failed instance is only visible in the Cloudflare
       // dashboard — the 2026-08-19 "Cycle Track Until 11:00 AM" parse error
       // went unnoticed for exactly that reason.
